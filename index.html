@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Rapor SMK Kurikulum Merdeka - SMK Ekuintek Sukatani</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        @media print {
+            body * { visibility: hidden; }
+            #rapor-print-area, #rapor-print-area * { visibility: visible; }
+            #rapor-print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 0 !important; margin: 0 !important; box-shadow: none !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased">
+
+    <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- 1. LAYAR LOGIN -->
+    <div id="login-screen" class="min-h-screen flex flex-col lg:flex-row">
+        <div class="lg:w-5/12 bg-slate-900 text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-between relative overflow-hidden">
+            <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-20" style="background-image: radial-gradient(rgba(148,163,184,0.35) 1px, transparent 1px); background-size: 20px 20px;"></div>
+            <div class="space-y-6 relative z-10">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="graduation-cap" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <p id="login-school-name" class="text-sm font-bold text-white">SMK EKUINTEK SUKATANI</p>
+                        <p class="text-xs text-slate-400">Kurikulum Merdeka · Panduan SMK 2025.1</p>
+                    </div>
+                </div>
+                <div class="pt-4 lg:pt-8 space-y-3">
+                    <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight">
+                        E-RAPORT SMK EKUINTEK SUKATANI
+                    </h1>
+                    <p class="text-sm text-slate-300 leading-relaxed max-w-md">
+                        Selamat bertugas Bapak/Ibu Guru, Wali Kelas, dan Staf SMK Ekuintek Sukatani.
+                        Laporan hasil belajar ini merupakan cerminan dedikasi kita bersama dalam mendampingi
+                        capaian kompetensi, keterampilan kejuruan, dan budi pekerti peserta didik.
+                    </p>
+                </div>
+            </div>
+            <div class="mt-8 pt-6 border-t border-slate-800 grid grid-cols-3 gap-4 text-xs relative z-10">
+                <div><p class="font-semibold text-white">Pemisahan Peran</p><p class="text-slate-400 mt-0.5">Admin, Guru, Walas</p></div>
+                <div><p class="font-semibold text-white">TP Dinamis</p><p class="text-slate-400 mt-0.5">Fleksibel &gt; 5 TP</p></div>
+                <div><p class="font-semibold text-white">6 Tabel Supabase</p><p class="text-slate-400 mt-0.5">Upsert &amp; Anti-Duplikat</p></div>
+            </div>
+        </div>
+
+        <div class="flex-1 flex items-center justify-center p-6 sm:p-10">
+            <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-5">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Masuk ke Sistem E-Rapor</h2>
+                    <p class="text-xs text-slate-500 mt-1">Pilih akun demo atau masukkan kredensial Anda</p>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                    <p class="text-xs font-semibold text-slate-700">Isi Cepat Akun Demo:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <button type="button" onclick="fillDemoAccount('admin')" class="p-2.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-200 text-left transition">
+                            <span class="block text-xs font-bold text-slate-900">Admin</span>
+                            <span class="block text-[11px] text-slate-500">Data Induk</span>
+                        </button>
+                        <button type="button" onclick="fillDemoAccount('guru')" class="p-2.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-200 text-left transition">
+                            <span class="block text-xs font-bold text-slate-900">Guru Mapel</span>
+                            <span class="block text-[11px] text-slate-500">KKM, TP &amp; Nilai</span>
+                        </button>
+                        <button type="button" onclick="fillDemoAccount('walas')" class="p-2.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-200 text-left transition">
+                            <span class="block text-xs font-bold text-slate-900">Wali Kelas</span>
+                            <span class="block text-[11px] text-slate-500">Rekap &amp; Rapor</span>
+                        </button>
+                    </div>
+                </div>
+
+                <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+                    <div>
+                        <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1">Username Akun</label>
+                        <input id="login-username" type="text" required value="admin.sekolah" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-600">
+                    </div>
+                    <div>
+                        <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
+                        <input id="login-password" type="password" required value="123456" class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-600">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition">
+                        Masuk ke Sistem E-Rapor
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. SHELL UTAMA -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col">
+        <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                        <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+                    </div>
+                    <span id="header-title-text" class="text-sm sm:text-base font-bold text-slate-900 truncate">E-Rapor SMK · SMK EKUINTEK SUKATANI</span>
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <button type="button" onclick="syncFromSupabase(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span id="supabase-status-text">Menghubungkan Supabase...</span>
+                    </button>
+                    <span id="header-user-info" class="hidden md:inline text-xs font-semibold text-slate-700"></span>
+                    <button type="button" onclick="logoutUser()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800">Keluar</button>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 flex max-w-7xl w-full mx-auto relative">
+            <aside id="app-sidebar" class="no-print hidden lg:flex flex-col w-64 shrink-0 bg-white border-r border-slate-200 p-4 space-y-4">
+                <div class="flex items-center justify-between lg:hidden pb-2 border-b border-slate-200">
+                    <span class="text-xs font-bold text-slate-900">Menu Navigasi</span>
+                    <button type="button" onclick="toggleMobileSidebar()" class="p-1 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <div id="sidebar-admin" class="hidden space-y-1">
+                    <p class="px-3 pb-1 text-[11px] font-semibold text-slate-400">Ruang Admin (Data Induk)</p>
+                    <button type="button" data-nav-target="admin-sec-kelas" onclick="navigateSidebar('admin-sec-kelas')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">Data Kelas &amp; Wali Kelas</button>
+                    <button type="button" data-nav-target="admin-sec-siswa" onclick="navigateSidebar('admin-sec-siswa')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">Data Siswa &amp; Upload Excel</button>
+                    <button type="button" data-nav-target="admin-sec-mapel" onclick="navigateSidebar('admin-sec-mapel')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">Data Mata Pelajaran</button>
+                    <button type="button" data-nav-target="admin-sec-akun" onclick="navigateSidebar('admin-sec-akun')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">Akun &amp; Hak Akses Guru</button>
+                </div>
+                <div id="sidebar-guru" class="hidden space-y-1">
+                    <p class="px-3 pb-1 text-[11px] font-semibold text-slate-400">Ruang Guru Mapel</p>
+                    <button type="button" data-nav-target="guru-sec-tp" onclick="navigateSidebar('guru-sec-tp')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">KKM &amp; TP Dinamis</button>
+                    <button type="button" data-nav-target="guru-sec-nilai" onclick="navigateSidebar('guru-sec-nilai')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">Input Nilai Periode</button>
+                </div>
+                <div id="sidebar-walas" class="hidden space-y-1">
+                    <p class="px-3 pb-1 text-[11px] font-semibold text-slate-400">Ruang Wali Kelas</p>
+                    <button type="button" data-nav-target="walas-sec-leger" onclick="navigateSidebar('walas-sec-leger')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">Rekap, Absensi &amp; Cetak Rapor</button>
+                    <button type="button" data-nav-target="walas-sec-status" onclick="navigateSidebar('walas-sec-status')" class="sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left">Status Finalisasi Mapel</button>
+                </div>
+            </aside>
+
+            <main class="flex-1 min-w-0 px-4 sm:px-6 py-5 space-y-5">
+                <!-- Navigasi Periode untuk Guru & Walas -->
+                <div id="period-nav-bar" class="hidden bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h2 class="text-xs sm:text-sm font-bold text-slate-900">Periode Penilaian (PTS → PAS → PAT)</h2>
+                        <p id="period-connection-hint" class="text-[11px] text-slate-500 mt-0.5"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl">
+                        <button type="button" id="tab-period-PTS" onclick="switchPeriod('PTS')" class="px-3 py-2 rounded-lg text-xs font-bold">PTS</button>
+                        <button type="button" id="tab-period-PAS" onclick="switchPeriod('PAS')" class="px-3 py-2 rounded-lg text-xs font-bold">PAS</button>
+                        <button type="button" id="tab-period-PAT" onclick="switchPeriod('PAT')" class="px-3 py-2 rounded-lg text-xs font-bold">PAT</button>
+                    </div>
+                </div>
+
+                <!-- VIEW ADMIN -->
+                <section id="view-admin" class="hidden space-y-5">
+                    <!-- 1A. Kelas -->
+                    <div id="admin-sec-kelas" class="admin-panel bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-slate-900">Data Induk Kelas &amp; Wali Kelas</h3>
+                                <p class="text-xs text-slate-500">Tersimpan ke tabel <code class="font-mono">kelas</code> Supabase tanpa duplikasi nama kelas.</p>
+                            </div>
+                            <form onsubmit="adminAddClass(event)" class="flex flex-wrap gap-2">
+                                <input id="admin-new-class-name" type="text" required placeholder="Nama Kelas (mis. X-3)" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                                <input id="admin-new-class-walas" type="text" required placeholder="Nama Wali Kelas" class="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+                                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Simpan Kelas</button>
+                            </form>
+                        </div>
+                        <div id="admin-classes-list" class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- 1B. Siswa -->
+                    <div id="admin-sec-siswa" class="admin-panel hidden bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-slate-900">Data Induk Siswa &amp; Upload Excel</h3>
+                                <p class="text-xs text-slate-500">Upsert berdasarkan NISN dan <code class="font-mono">kelas_id</code> yang valid di tabel <code class="font-mono">siswa</code>.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="file" id="student-excel-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleStudentExcelUpload(event)">
+                                <button type="button" onclick="downloadStudentExcelTemplate()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200">Template Excel</button>
+                                <button type="button" onclick="document.getElementById('student-excel-input').click()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700">Upload Excel</button>
+                                <select id="admin-filter-class" onchange="adminStudentPage=1; renderAdminView()" class="text-xs font-semibold bg-white border border-slate-200 rounded-xl px-3 py-2"></select>
+                            </div>
+                        </div>
+                        <form onsubmit="adminAddStudent(event)" class="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <input id="admin-new-nisn" type="text" required placeholder="NISN" class="sm:col-span-3 px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl">
+                            <input id="admin-new-name" type="text" required placeholder="Nama Lengkap Siswa" class="sm:col-span-4 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
+                            <select id="admin-new-student-class" class="sm:col-span-2 px-2.5 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl"></select>
+                            <button type="submit" class="sm:col-span-3 py-2 px-3 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Tambah Siswa</button>
+                        </form>
+                        <div class="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <input id="admin-student-search" type="text" oninput="adminStudentPage=1; renderAdminStudentsTable()" placeholder="Cari nama atau NISN..." class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg w-full sm:w-64">
+                            <div class="flex items-center gap-2">
+                                <span id="admin-student-count-info" class="tabular-nums text-slate-600"></span>
+                                <button type="button" onclick="changeAdminStudentPage(-1)" class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg">Prev</button>
+                                <button type="button" onclick="changeAdminStudentPage(1)" class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg">Next</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                                    <tr>
+                                        <th class="py-3 px-4 w-12 text-center">No</th>
+                                        <th class="py-3 px-4 w-36">NISN</th>
+                                        <th class="py-3 px-4">Nama Lengkap</th>
+                                        <th class="py-3 px-4 w-28 text-center">Kelas</th>
+                                        <th class="py-3 px-4 w-20 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-students-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 1C. Mapel -->
+                    <div id="admin-sec-mapel" class="admin-panel hidden bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200">
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Data Induk Mata Pelajaran</h3>
+                            <p class="text-xs text-slate-500">Tersimpan ke tabel <code class="font-mono">mapel</code> Supabase dengan validasi KKM numerik.</p>
+                        </div>
+                        <form onsubmit="adminAddSubject(event)" class="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <input id="admin-new-subj-name" type="text" required placeholder="Nama Mata Pelajaran" class="sm:col-span-5 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
+                            <input id="admin-new-subj-teacher" type="text" required placeholder="Nama Guru Pengampu" class="sm:col-span-4 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
+                            <input id="admin-new-subj-kkm" type="number" min="50" max="95" value="75" class="sm:col-span-1 px-2 py-2 text-xs text-center font-mono bg-white border border-slate-200 rounded-xl">
+                            <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Tambah Mapel</button>
+                        </form>
+                        <div id="admin-subjects-list" class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- 1D. Akun Guru -->
+                    <div id="admin-sec-akun" class="admin-panel hidden bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200">
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Akun &amp; Hak Akses Guru Mapel</h3>
+                            <p class="text-xs text-slate-500">Batasi mapel dan kelas yang dapat diakses oleh masing-masing akun guru.</p>
+                        </div>
+                        <form onsubmit="adminAddTeacherAccount(event)" class="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <input id="new-teacher-name" type="text" required placeholder="Nama Lengkap Guru" class="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl">
+                                <input id="new-teacher-user" type="text" required placeholder="Username Login" class="px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl">
+                                <input id="new-teacher-pass" type="text" required placeholder="Password Login" class="px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <p class="text-xs font-semibold mb-1.5">Mapel Diampu:</p>
+                                    <div id="new-teacher-mapel-checks" class="flex flex-wrap gap-2"></div>
+                                </div>
+                                <div class="bg-white p-3 rounded-xl border border-slate-200">
+                                    <p class="text-xs font-semibold mb-1.5">Kelas Diampu:</p>
+                                    <div id="new-teacher-kelas-checks" class="flex flex-wrap gap-2"></div>
+                                </div>
+                            </div>
+                            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Tambah Akun Guru</button>
+                        </form>
+                        <div id="admin-teachers-list" class="p-4 space-y-3"></div>
+                    </div>
+                </section>
+
+                <!-- VIEW GURU MAPEL -->
+                <section id="view-guru" class="hidden space-y-5">
+                    <div class="bg-slate-900 rounded-2xl p-5 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                        <div>
+                            <p id="guru-access-info" class="text-xs text-slate-300">Ruang Kerja Guru Mapel</p>
+                            <h2 id="guru-banner-title" class="text-lg sm:text-xl font-bold mt-0.5">Input Nilai</h2>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5 bg-slate-800 p-2.5 rounded-xl border border-slate-700">
+                            <div>
+                                <label for="select-mapel-guru" class="block text-[10px] text-slate-400 mb-1">Mapel</label>
+                                <select id="select-mapel-guru" onchange="handleGuruMapelChange(this.value)" class="bg-white text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5"></select>
+                            </div>
+                            <div>
+                                <label for="select-kelas-guru" class="block text-[10px] text-slate-400 mb-1">Kelas</label>
+                                <select id="select-kelas-guru" onchange="handleGuruClassChange(this.value)" class="bg-white text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5"></select>
+                            </div>
+                            <div>
+                                <label for="input-kkm-guru" class="block text-[10px] text-slate-400 mb-1">KKM</label>
+                                <input id="input-kkm-guru" type="number" min="50" max="95" onchange="updateMapelKKM(this.value)" class="w-16 text-center bg-indigo-50 text-slate-950 font-mono font-bold text-xs rounded-lg py-1.5">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2A. TP Dinamis -->
+                    <div id="guru-sec-tp" class="guru-panel bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-slate-900">Tujuan Pembelajaran Dinamis (<span id="tp-count-badge">5 TP</span>)</h3>
+                                <p class="text-xs text-slate-500">Guru dapat menambah lebih dari 5 TP dan menyimpan ke tabel <code class="font-mono">tujuan_pembelajaran</code>.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="resetDefaultTP()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200">Reset (5 TP)</button>
+                                <button type="button" onclick="addNewTP()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200">+ Tambah TP</button>
+                                <button type="button" onclick="saveTPsToSupabase()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Simpan TP</button>
+                            </div>
+                        </div>
+                        <div id="tp-list-container" class="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                    </div>
+
+                    <!-- 2B. Input Nilai -->
+                    <div id="guru-sec-nilai" class="guru-panel hidden bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-slate-900">Input Nilai <span class="guru-period-label">PTS</span> · <span id="badge-kelas-aktif">X-1</span></h3>
+                                <p id="guru-formula-caption" class="text-xs text-slate-500 mt-0.5"></p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="saveGrades('draft')" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200">Simpan Draft</button>
+                                <button type="button" onclick="saveGrades('final')" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Finalisasi &amp; Simpan Supabase</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead id="guru-students-thead"></thead>
+                                <tbody id="guru-students-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW WALI KELAS -->
+                <section id="view-walas" class="hidden space-y-5">
+                    <div class="bg-slate-900 rounded-2xl p-5 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <p class="text-xs text-slate-300">Ruang Kerja Wali Kelas</p>
+                            <h2 class="text-lg sm:text-xl font-bold mt-0.5">Rekap Nilai, Kehadiran, Catatan Walas &amp; Cetak Rapor</h2>
+                        </div>
+                        <div class="flex items-center gap-2 bg-slate-800 px-3 py-2 rounded-xl border border-slate-700">
+                            <label for="select-kelas-walas" class="text-xs font-semibold text-slate-300">Kelas:</label>
+                            <select id="select-kelas-walas" onchange="handleWalasClassChange(this.value)" class="bg-white text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1"></select>
+                        </div>
+                    </div>
+
+                    <div id="walas-sec-leger" class="walas-panel bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm sm:text-base font-bold text-slate-900">Leger Nilai <span class="walas-period-label">PTS</span> · <span id="walas-active-class-label">Kelas X-1</span></h3>
+                                <p class="text-xs text-slate-500">Isi kehadiran (Sakit, Izin, Alpa), catatan wali kelas, dan simpan ke tabel <code class="font-mono">catatan_walas</code>.</p>
+                            </div>
+                            <button type="button" onclick="saveCatatanWalasToSupabase()" class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700">Simpan Kehadiran &amp; Catatan</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead id="walas-leger-thead"></thead>
+                                <tbody id="walas-leger-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="walas-sec-status" class="walas-panel hidden bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Status Finalisasi Mapel (<span class="walas-period-label">PTS</span>)</h3>
+                            <span id="walas-status-summary" class="text-xs font-semibold text-slate-600"></span>
+                        </div>
+                        <div id="subject-status-bar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL PRATINJAU RAPOR -->
+    <div id="rapor-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-950/65 p-3 sm:p-6">
+        <div class="min-h-full flex items-center justify-center">
+            <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-4">
+                <div class="no-print px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-3">
+                    <h3 class="text-sm sm:text-base font-bold">Pratinjau Laporan Hasil Belajar</h3>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white">Cetak Rapor</button>
+                        <button type="button" onclick="closeRaporModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-white">Tutup</button>
+                    </div>
+                </div>
+                <div id="rapor-print-area" class="p-6 sm:p-10 bg-white text-slate-900 space-y-5">
+                    <div class="border-b-2 border-slate-900 pb-4 flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-bold uppercase tracking-widest text-indigo-700">Kurikulum Merdeka</p>
+                            <h2 id="rapor-school-name" class="text-lg sm:text-xl font-extrabold">SMK EKUINTEK SUKATANI</h2>
+                            <p id="rapor-school-address" class="text-xs text-slate-600">Jl. Raya Sukatani No. 45, Kab. Bekasi</p>
+                        </div>
+                        <span id="rapor-doc-badge" class="px-3 py-1 rounded-md border border-slate-300 bg-slate-50 text-xs font-bold">RAPOR PTS</span>
+                    </div>
+                    <div class="text-center">
+                        <h3 id="rapor-doc-title" class="text-base font-bold uppercase underline">LAPORAN HASIL BELAJAR</h3>
+                    </div>
+                    <div id="rapor-student-identity" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm bg-slate-50 p-4 rounded-xl border border-slate-200"></div>
+                    <div class="overflow-x-auto border border-slate-300 rounded-lg">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead id="rapor-grades-thead"></thead>
+                            <tbody id="rapor-grades-tbody" class="divide-y divide-slate-300"></tbody>
+                        </table>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                        <div class="sm:col-span-4">
+                            <h4 class="text-xs font-bold uppercase mb-1.5">Ketidakhadiran</h4>
+                            <table class="w-full border border-slate-300 text-xs rounded-lg overflow-hidden">
+                                <tbody id="rapor-attendance-tbody" class="divide-y divide-slate-300"></tbody>
+                            </table>
+                        </div>
+                        <div class="sm:col-span-8">
+                            <h4 class="text-xs font-bold uppercase mb-1.5">Catatan Wali Kelas</h4>
+                            <div id="rapor-walas-note" class="p-3 border border-slate-300 rounded-lg bg-slate-50 text-xs italic min-h-[82px]"></div>
+                        </div>
+                    </div>
+                    <div id="rapor-promotion-box" class="hidden border-2 border-slate-800 rounded-xl p-3.5 bg-slate-50">
+                        <p class="text-xs font-bold uppercase mb-0.5">Keputusan Kenaikan Kelas</p>
+                        <p id="rapor-promotion-text" class="text-xs sm:text-sm font-bold"></p>
+                    </div>
+                    <div class="pt-4 grid grid-cols-3 gap-4 text-center text-xs">
+                        <div><p>Mengetahui,</p><p class="font-semibold">Orang Tua / Wali</p><div class="h-14"></div><p class="font-bold underline">( ............................ )</p></div>
+                        <div><p>&nbsp;</p><p class="font-semibold">Wali Kelas</p><div class="h-14"></div><p id="rapor-walas-name" class="font-bold underline"></p></div>
+                        <div><p id="rapor-sign-date"></p><p class="font-semibold">Kepala Sekolah</p><div class="h-14"></div><p id="rapor-principal-name" class="font-bold underline"></p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://cqgaenjypvkumkjyrxzt.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_r4ER2tb-g17vsHxRIuwdUQ_-B9r5IPU';
+        const LOCAL_STATE_KEY = 'erapor_smk_eku_state_v3';
+
+        let supabaseClient = null;
+        try {
+            if (window.supabase && typeof window.supabase.createClient === 'function') {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+            }
+        } catch (err) {
+            console.warn('Supabase fallback aktif:', err);
+        }
+
+        const isUUID = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+        const toSanitizedScore = (v) => {
+            if (v === null || v === undefined || v === '') return null;
+            const n = Number(v);
+            return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null;
+        };
+        const toNonNegInt = (v, fb = 0) => {
+            if (v === null || v === undefined || v === '') return fb;
+            const n = Number(v);
+            return Number.isFinite(n) ? Math.max(0, Math.round(n)) : fb;
+        };
+
+        const createDefaultTPs = () => [
+            { id: 'tp1', title: 'menganalisis dan mempraktikkan latihan kebugaran jasmani terkait kesehatan' },
+            { id: 'tp2', title: 'menerapkan keterampilan gerak spesifik dalam permainan bola besar' },
+            { id: 'tp3', title: 'mempraktikkan kombinasi gerak dasar atletik dan senam lantai' },
+            { id: 'tp4', title: 'menerapkan pola perilaku hidup sehat dan pencegahan cedera' },
+            { id: 'tp5', title: 'menunjukkan sikap sportivitas, kerja sama tim, dan kepemimpinan' }
+        ];
+
+        const periodMeta = {
+            PTS: { short: 'PTS', fullName: 'Penilaian Tengah Semester (PTS)', reportTitle: 'LAPORAN HASIL BELAJAR TENGAH SEMESTER (PTS)', semesterText: '1 (Ganjil) · Tengah Semester', signDate: 'Sukatani, 10 Oktober 2026', hint: 'Periode PTS · Mengolah nilai murni asesmen tengah semester.', formulaText: 'Rumus Nilai Akhir PTS = 100% Rata-rata TP aktif.' },
+            PAS: { short: 'PAS', fullName: 'Penilaian Akhir Semester (PAS)', reportTitle: 'LAPORAN HASIL BELAJAR AKHIR SEMESTER (PAS)', semesterText: '1 (Ganjil) · Akhir Semester', signDate: 'Sukatani, 19 Desember 2026', hint: 'Periode PAS Terkoneksi · 30% PTS + 70% PAS.', formulaText: 'Rumus Nilai Akhir PAS = (30% × PTS) + (70% × PAS).' },
+            PAT: { short: 'PAT', fullName: 'Penilaian Akhir Tahun (PAT)', reportTitle: 'LAPORAN HASIL BELAJAR AKHIR TAHUN (PAT)', semesterText: '2 (Genap) · Akhir Tahun Pelajaran', signDate: 'Sukatani, 19 Juni 2027', hint: 'Periode PAT (Semester Genap) · 20% PTS + 30% PAS + 50% PAT.', formulaText: 'Rumus Nilai Akhir PAT = (20% × PTS) + (30% × PAS) + (50% × PAT).' }
+        };
+
+        let adminStudentPage = 1;
+        const adminStudentPageSize = 25;
+
+        const appState = {
+            loggedInRole: null,
+            loggedInTeacher: null,
+            activePeriod: 'PTS',
+            selectedGuruMapelKey: 'pjok',
+            selectedGuruClass: 'X-1',
+            selectedWalasClass: 'X-1',
+            syncMode: 'connecting',
+            adminCredentials: { username: 'admin.sekolah', password: '123456', name: 'Administrator Sekolah' },
+            walasCredentials: { username: 'walas.x1', password: '123456', name: 'Siti Aminah, S.Pd.' },
+            schoolSettings: { schoolName: 'SMK EKUINTEK SUKATANI', schoolAddress: 'Jl. Raya Sukatani No. 45, Kab. Bekasi', principalName: 'Drs. H. Ahmad Fauzi, M.Pd.' },
+            teacherAccounts: [
+                { id: 'TCH-1', name: 'Rizky Pratama, S.Pd.', username: 'guru.pjok', password: '123456', allowedMapels: ['pjok'], allowedClasses: ['X-1'] },
+                { id: 'TCH-2', name: 'Angga Martiawan, S.Kom.', username: 'guru.etika', password: '123456', allowedMapels: ['inf'], allowedClasses: ['X-1', 'X-2'] }
+            ],
+            classesMaster: [
+                { id: 'CLS-X1', name: 'X-1', walas: 'Siti Aminah, S.Pd.' },
+                { id: 'CLS-X2', name: 'X-2', walas: 'Bambang Wijaya, S.Pd.' }
+            ],
+            studentsBase: [
+                { id: 'S01', nisn: '0084129011', name: 'Aditya Nugraha', className: 'X-1' },
+                { id: 'S02', nisn: '0084129012', name: 'Alya Zahra Ramadhani', className: 'X-1' },
+                { id: 'S03', nisn: '0084129013', name: 'Bagas Prakoso', className: 'X-1' }
+            ],
+            subjectsMaster: [
+                { key: 'pai', dbId: '', shortName: 'PAI', name: 'Pendidikan Agama Islam', teacher: 'Ust. Mahmud, S.Ag.', kkm: 75 },
+                { key: 'bindo', dbId: '', shortName: 'B. Indo', name: 'Bahasa Indonesia', teacher: 'Rina Marlina, M.Pd.', kkm: 75 },
+                { key: 'mtk', dbId: '', shortName: 'MTK', name: 'Matematika', teacher: 'Dedi Kurniawan, S.Pd.', kkm: 70 },
+                { key: 'bing', dbId: '', shortName: 'B. Ing', name: 'Bahasa Inggris', teacher: 'Nadia Putri, S.Pd.', kkm: 72 },
+                { key: 'pjok', dbId: '', shortName: 'PJOK', name: 'Pendidikan Jasmani, Olahraga & Kesehatan', teacher: 'Rizky Pratama, S.Pd.', kkm: 75 },
+                { key: 'inf', dbId: '', shortName: 'Inf', name: 'Informatika', teacher: 'Angga Martiawan, S.Kom.', kkm: 75 }
+            ],
+            periods: {
+                PTS: { subjectStatus: { pai: 'final', bindo: 'final', mtk: 'final', bing: 'final', pjok: 'draft', inf: 'empty' }, tpsByMapel: { pjok: createDefaultTPs() }, records: {} },
+                PAS: { subjectStatus: { pai: 'final', bindo: 'final', mtk: 'final', bing: 'final', pjok: 'final', inf: 'final' }, tpsByMapel: { pjok: createDefaultTPs() }, records: {} },
+                PAT: { subjectStatus: { pai: 'final', bindo: 'final', mtk: 'draft', bing: 'final', pjok: 'draft', inf: 'empty' }, tpsByMapel: { pjok: createDefaultTPs() }, records: {} }
+            }
+        };
+
+        function getMapelTPs(periodKey, subjKey) {
+            const pData = appState.periods[periodKey];
+            if (!pData.tpsByMapel) pData.tpsByMapel = {};
+            if (!Array.isArray(pData.tpsByMapel[subjKey]) || pData.tpsByMapel[subjKey].length === 0) {
+                pData.tpsByMapel[subjKey] = subjKey === 'pjok' ? createDefaultTPs() : [
+                    { id: 'tp1', title: 'memahami konsep dasar dan prosedur kompetensi inti' },
+                    { id: 'tp2', title: 'menerapkan keterampilan praktik sesuai standar industri' },
+                    { id: 'tp3', title: 'mengevaluasi hasil kerja dengan teliti dan bertanggung jawab' }
+                ];
+            }
+            return pData.tpsByMapel[subjKey];
+        }
+
+        function ensureStudentRecords(studentId) {
+            ['PTS', 'PAS', 'PAT'].forEach((pKey) => {
+                const pData = appState.periods[pKey];
+                if (!pData.records[studentId]) {
+                    const tpScoresByMapel = {};
+                    appState.subjectsMaster.forEach((m) => {
+                        const tps = getMapelTPs(pKey, m.key);
+                        tpScoresByMapel[m.key] = {};
+                        tps.forEach((tp) => { tpScoresByMapel[m.key][tp.id] = 85; });
+                    });
+                    pData.records[studentId] = {
+                        tpScoresByMapel,
+                        att: { s: 0, i: 0, a: 0 },
+                        note: 'Capaian belajar berjalan dengan baik.',
+                        promotion: 'Naik ke Kelas XI'
+                    };
+                }
+                const rec = pData.records[studentId];
+                if (!rec.tpScoresByMapel) rec.tpScoresByMapel = {};
+                appState.subjectsMaster.forEach((m) => {
+                    if (!rec.tpScoresByMapel[m.key]) {
+                        rec.tpScoresByMapel[m.key] = {};
+                        getMapelTPs(pKey, m.key).forEach((tp) => { rec.tpScoresByMapel[m.key][tp.id] = 85; });
+                    }
+                });
+                if (!rec.att) rec.att = { s: 0, i: 0, a: 0 };
+                if (typeof rec.note !== 'string') rec.note = '';
+                if (!rec.promotion) rec.promotion = 'Naik ke Kelas XI';
+            });
+        }
+
+        function persistStateLocally() {
+            try {
+                localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify({
+                    teacherAccounts: appState.teacherAccounts,
+                    classesMaster: appState.classesMaster,
+                    studentsBase: appState.studentsBase,
+                    subjectsMaster: appState.subjectsMaster,
+                    periods: appState.periods
+                }));
+            } catch (_) {}
+        }
+
+        function restoreLocalState() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STATE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed.teacherAccounts) && parsed.teacherAccounts.length) appState.teacherAccounts = parsed.teacherAccounts;
+                if (Array.isArray(parsed.classesMaster) && parsed.classesMaster.length) appState.classesMaster = parsed.classesMaster;
+                if (Array.isArray(parsed.studentsBase) && parsed.studentsBase.length) appState.studentsBase = parsed.studentsBase;
+                if (Array.isArray(parsed.subjectsMaster) && parsed.subjectsMaster.length) appState.subjectsMaster = parsed.subjectsMaster;
+                if (parsed.periods) appState.periods = parsed.periods;
+            } catch (_) {}
+        }
+
+        // Rekonsiliasi semua dropdown saat pindah peran atau data induk berubah
+        function reconcileRoleDropdowns() {
+            const validClasses = new Set(appState.classesMaster.map((c) => c.name));
+            const validMapels = new Set(appState.subjectsMaster.map((m) => m.key));
+
+            if (appState.classesMaster.length > 0 && !validClasses.has(appState.selectedWalasClass)) {
+                appState.selectedWalasClass = appState.classesMaster[0].name;
+            }
+            if (appState.loggedInRole === 'guru' && appState.loggedInTeacher) {
+                const t = appState.loggedInTeacher;
+                const allowedM = (t.allowedMapels || []).filter((k) => validMapels.has(k));
+                const allowedC = (t.allowedClasses || []).filter((c) => validClasses.has(c));
+                if (allowedM.length > 0 && !allowedM.includes(appState.selectedGuruMapelKey)) {
+                    appState.selectedGuruMapelKey = allowedM[0];
+                }
+                if (allowedC.length > 0 && !allowedC.includes(appState.selectedGuruClass)) {
+                    appState.selectedGuruClass = allowedC[0];
+                }
+            } else {
+                if (appState.subjectsMaster.length > 0 && !validMapels.has(appState.selectedGuruMapelKey)) {
+                    appState.selectedGuruMapelKey = appState.subjectsMaster[0].key;
+                }
+                if (appState.classesMaster.length > 0 && !validClasses.has(appState.selectedGuruClass)) {
+                    appState.selectedGuruClass = appState.classesMaster[0].name;
+                }
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const color = type === 'warning' ? 'bg-amber-900 border-amber-500' : (type === 'info' ? 'bg-slate-800 border-indigo-400' : 'bg-slate-900 border-emerald-400');
+            toast.className = `pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-xl border shadow-xl text-xs font-medium text-white ${color}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+
+        function updateSyncBadge(mode, text) {
+            appState.syncMode = mode;
+            const el = document.getElementById('supabase-status-text');
+            if (el) el.textContent = text;
+        }
+
+        // ==================== SUPABASE 6 TABEL: RELASI & ANTI-DUPLIKAT ====================
+        async function upsertKelasSupabase(name, walas) {
+            if (!supabaseClient) return { ok: false, error: 'Klien Supabase tidak aktif' };
+            const cleanName = name.trim();
+            const cleanWalas = walas.trim() || 'Wali Kelas';
+            const { data: existing, error: selErr } = await supabaseClient.from('kelas').select('id').ilike('nama_kelas', cleanName).limit(1);
+            if (selErr) return { ok: false, error: selErr.message };
+            if (existing && existing.length > 0) {
+                const targetId = String(existing[0].id);
+                const { error: updErr } = await supabaseClient.from('kelas').update({ wali_kelas: cleanWalas }).eq('id', targetId);
+                if (updErr) return { ok: false, error: updErr.message };
+                return { ok: true, id: targetId };
+            }
+            const { data: ins, error: insErr } = await supabaseClient.from('kelas').insert([{ nama_kelas: cleanName, wali_kelas: cleanWalas }]).select('id').single();
+            if (insErr) return { ok: false, error: insErr.message };
+            return { ok: true, id: String(ins.id) };
+        }
+
+        async function upsertMapelSupabase(subj) {
+            if (!supabaseClient) return { ok: false, error: 'Klien Supabase tidak aktif' };
+            let targetId = isUUID(subj.dbId) ? subj.dbId : null;
+            if (!targetId) {
+                const { data: existing, error: selErr } = await supabaseClient.from('mapel').select('id').ilike('nama_mapel', subj.name.trim()).limit(1);
+                if (selErr) return { ok: false, error: selErr.message };
+                if (existing && existing.length > 0) targetId = String(existing[0].id);
+            }
+            const payload = {
+                kode_mapel: subj.key,
+                nama_singkat: subj.shortName,
+                nama_mapel: subj.name.trim(),
+                guru_pengampu: subj.teacher.trim(),
+                kkm: toSanitizedScore(subj.kkm) ?? 75
+            };
+            if (targetId) {
+                const { error: updErr } = await supabaseClient.from('mapel').update(payload).eq('id', targetId);
+                if (updErr) return { ok: false, error: updErr.message };
+                return { ok: true, id: targetId };
+            }
+            const { data: ins, error: insErr } = await supabaseClient.from('mapel').insert([payload]).select('id').single();
+            if (insErr) return { ok: false, error: insErr.message };
+            return { ok: true, id: String(ins.id) };
+        }
+
+        async function upsertSiswaSupabase(student) {
+            if (!supabaseClient) return { ok: false, error: 'Klien Supabase tidak aktif' };
+            const clsObj = appState.classesMaster.find((c) => c.name.toLowerCase() === student.className.toLowerCase()) || { name: student.className, walas: 'Wali Kelas', id: '' };
+            let kelasId = isUUID(clsObj.id) ? clsObj.id : null;
+            if (!kelasId) {
+                const clsRes = await upsertKelasSupabase(clsObj.name, clsObj.walas);
+                if (!clsRes.ok) return { ok: false, error: `Relasi kelas gagal: ${clsRes.error}` };
+                kelasId = clsRes.id;
+                clsObj.id = kelasId;
+            }
+            const cleanNisn = (student.nisn || '').trim() || '-';
+            let siswaId = isUUID(student.id) ? student.id : null;
+            if (!siswaId && cleanNisn !== '-') {
+                const { data: existing, error: selErr } = await supabaseClient.from('siswa').select('id').eq('nisn', cleanNisn).limit(1);
+                if (selErr) return { ok: false, error: selErr.message };
+                if (existing && existing.length > 0) siswaId = String(existing[0].id);
+            }
+            const payload = { nisn: cleanNisn, nama_lengkap: student.name.trim(), kelas_id: kelasId };
+            if (siswaId) {
+                const { error: updErr } = await supabaseClient.from('siswa').update(payload).eq('id', siswaId);
+                if (updErr) return { ok: false, error: updErr.message };
+                return { ok: true, id: siswaId };
+            }
+            const { data: ins, error: insErr } = await supabaseClient.from('siswa').insert([payload]).select('id').single();
+            if (insErr) return { ok: false, error: insErr.message };
+            return { ok: true, id: String(ins.id) };
+        }
+
+        async function saveTPsToSupabase() {
+            const pKey = appState.activePeriod;
+            const subj = getSelectedGuruSubject();
+            const tps = getMapelTPs(pKey, subj.key);
+            persistStateLocally();
+            if (!supabaseClient) { showToast('TP tersimpan lokal (mode offline).', 'warning'); return; }
+            const mapelRes = await upsertMapelSupabase(subj);
+            if (!mapelRes.ok) { showToast(`Gagal menyimpan TP (mapel): ${mapelRes.error}`, 'warning'); return; }
+            subj.dbId = mapelRes.id;
+
+            const { error: delErr } = await supabaseClient.from('tujuan_pembelajaran').delete().eq('mapel_id', mapelRes.id).eq('periode', pKey);
+            if (delErr) { showToast(`Gagal sinkron TP: ${delErr.message}`, 'warning'); return; }
+
+            const rows = tps.map((tp, idx) => ({
+                kode_tp: tp.id,
+                mapel_id: mapelRes.id,
+                periode: pKey,
+                urutan: idx + 1,
+                deskripsi: tp.title.trim() || `TP ${idx + 1}`
+            }));
+            const { error: insErr } = await supabaseClient.from('tujuan_pembelajaran').insert(rows);
+            if (insErr) {
+                updateSyncBadge('fallback', 'Gagal Simpan TP');
+                showToast(`Gagal menyimpan ke tujuan_pembelajaran: ${insErr.message}`, 'warning');
+                return;
+            }
+            updateSyncBadge('connected', 'Supabase Terhubung');
+            showToast(`${rows.length} TP ${subj.shortName} (${pKey}) berhasil tersimpan ke Supabase.`, 'success');
+        }
+
+        async function saveGrades(statusType) {
+            const pKey = appState.activePeriod;
+            const subj = getSelectedGuruSubject();
+            appState.periods[pKey].subjectStatus[subj.key] = statusType;
+            persistStateLocally();
+            if (!supabaseClient) { showToast('Nilai tersimpan lokal.', 'warning'); return; }
+
+            const mapelRes = await upsertMapelSupabase(subj);
+            if (!mapelRes.ok) { showToast(`Gagal menyimpan nilai (mapel): ${mapelRes.error}`, 'warning'); return; }
+            subj.dbId = mapelRes.id;
+
+            const classStudents = appState.studentsBase.filter((s) => s.className === appState.selectedGuruClass);
+            const tps = getMapelTPs(pKey, subj.key);
+            const rows = [];
+            for (const s of classStudents) {
+                if (!isUUID(s.id)) {
+                    const stRes = await upsertSiswaSupabase(s);
+                    if (stRes.ok && stRes.id) {
+                        const oldId = s.id;
+                        s.id = stRes.id;
+                        ['PTS', 'PAS', 'PAT'].forEach((pk) => {
+                            if (appState.periods[pk].records[oldId]) {
+                                appState.periods[pk].records[s.id] = appState.periods[pk].records[oldId];
+                                delete appState.periods[pk].records[oldId];
+                            }
+                        });
+                    }
+                }
+                if (!isUUID(s.id)) continue;
+                ensureStudentRecords(s.id);
+                const rec = appState.periods[pKey].records[s.id];
+                const tpScores = {};
+                tps.forEach((tp) => { tpScores[tp.id] = toSanitizedScore(rec.tpScoresByMapel[subj.key][tp.id]); });
+                const calc = calculateSubjectForPeriod(s.id, subj.key, pKey);
+                rows.push({
+                    siswa_id: s.id,
+                    mapel_id: mapelRes.id,
+                    periode: pKey,
+                    nilai_tp: tpScores,
+                    nilai_akhir: toSanitizedScore(calc.finalScore),
+                    status: statusType
+                });
+            }
+
+            const { error } = await supabaseClient.from('nilai_periode').upsert(rows, { onConflict: 'siswa_id,mapel_id,periode' });
+            if (error) {
+                updateSyncBadge('fallback', 'Gagal Simpan Nilai');
+                showToast(`Gagal menyimpan ke nilai_periode: ${error.message}`, 'warning');
+                return;
+            }
+            persistStateLocally();
+            updateSyncBadge('connected', 'Supabase Terhubung');
+            showToast(`${rows.length} nilai ${subj.shortName} (${pKey}) berhasil tersimpan ke Supabase.`, 'success');
+        }
+
+        async function saveCatatanWalasToSupabase() {
+            const pKey = appState.activePeriod;
+            persistStateLocally();
+            if (!supabaseClient) { showToast('Kehadiran & catatan tersimpan lokal.', 'warning'); return; }
+
+            const classStudents = appState.studentsBase.filter((s) => s.className === appState.selectedWalasClass);
+            const rows = [];
+            for (const s of classStudents) {
+                if (!isUUID(s.id)) {
+                    const stRes = await upsertSiswaSupabase(s);
+                    if (stRes.ok && stRes.id) {
+                        const oldId = s.id;
+                        s.id = stRes.id;
+                        ['PTS', 'PAS', 'PAT'].forEach((pk) => {
+                            if (appState.periods[pk].records[oldId]) {
+                                appState.periods[pk].records[s.id] = appState.periods[pk].records[oldId];
+                                delete appState.periods[pk].records[oldId];
+                            }
+                        });
+                    }
+                }
+                if (!isUUID(s.id)) continue;
+                ensureStudentRecords(s.id);
+                const rec = appState.periods[pKey].records[s.id];
+                rows.push({
+                    siswa_id: s.id,
+                    periode: pKey,
+                    sakit: toNonNegInt(rec.att.s, 0),
+                    izin: toNonNegInt(rec.att.i, 0),
+                    alpa: toNonNegInt(rec.att.a, 0),
+                    catatan: (rec.note || '').trim(),
+                    status_kenaikan: rec.promotion || 'Naik ke Kelas XI'
+                });
+            }
+
+            const { error } = await supabaseClient.from('catatan_walas').upsert(rows, { onConflict: 'siswa_id,periode' });
+            if (error) {
+                updateSyncBadge('fallback', 'Gagal Simpan Walas');
+                showToast(`Gagal menyimpan ke catatan_walas: ${error.message}`, 'warning');
+                return;
+            }
+            persistStateLocally();
+            updateSyncBadge('connected', 'Supabase Terhubung');
+            showToast(`Kehadiran & catatan wali kelas (${rows.length} siswa) tersimpan ke Supabase.`, 'success');
+        }
+
+        async function syncFromSupabase(showFeedback = false) {
+            if (!supabaseClient) { updateSyncBadge('fallback', 'Mode Lokal'); return; }
+            try {
+                const [kelasRes, siswaRes, mapelRes, tpRes, nilaiRes, catatanRes] = await Promise.all([
+                    supabaseClient.from('kelas').select('*'),
+                    supabaseClient.from('siswa').select('*'),
+                    supabaseClient.from('mapel').select('*'),
+                    supabaseClient.from('tujuan_pembelajaran').select('*'),
+                    supabaseClient.from('nilai_periode').select('*'),
+                    supabaseClient.from('catatan_walas').select('*')
+                ]);
+
+                if (kelasRes.error || siswaRes.error || mapelRes.error) {
+                    const errMsg = [kelasRes.error?.message, siswaRes.error?.message, mapelRes.error?.message].filter(Boolean).join('; ');
+                    throw new Error(errMsg);
+                }
+
+                if (kelasRes.data?.length) {
+                    appState.classesMaster = kelasRes.data.map((k) => ({ id: String(k.id), name: k.nama_kelas, walas: k.wali_kelas || 'Wali Kelas' }));
+                }
+                if (mapelRes.data?.length) {
+                    const existingMap = new Map(appState.subjectsMaster.map((m) => [m.name.toLowerCase(), m]));
+                    appState.subjectsMaster = mapelRes.data.map((m) => {
+                        const match = existingMap.get(String(m.nama_mapel || '').toLowerCase());
+                        return {
+                            key: m.kode_mapel || match?.key || `subj_${m.id}`,
+                            dbId: String(m.id),
+                            shortName: m.nama_singkat || match?.shortName || String(m.nama_mapel).slice(0, 10),
+                            name: m.nama_mapel,
+                            teacher: m.guru_pengampu || 'Guru Mapel',
+                            kkm: toSanitizedScore(m.kkm) ?? 75
+                        };
+                    });
+                }
+                if (siswaRes.data?.length) {
+                    const cMap = new Map(appState.classesMaster.map((c) => [String(c.id), c.name]));
+                    appState.studentsBase = siswaRes.data.map((s) => ({
+                        id: String(s.id),
+                        nisn: s.nisn || '-',
+                        name: s.nama_lengkap,
+                        className: cMap.get(String(s.kelas_id)) || appState.classesMaster[0]?.name || 'X-1'
+                    }));
+                }
+
+                appState.studentsBase.forEach((s) => ensureStudentRecords(s.id));
+
+                const mapelByDbId = new Map(appState.subjectsMaster.map((m) => [String(m.dbId), m.key]));
+                if (!tpRes.error && tpRes.data?.length) {
+                    const sorted = [...tpRes.data].sort((a, b) => Number(a.urutan || 0) - Number(b.urutan || 0));
+                    const grouped = {};
+                    sorted.forEach((r) => {
+                        const p = String(r.periode || 'PTS').toUpperCase();
+                        const mk = mapelByDbId.get(String(r.mapel_id));
+                        if (!mk || !appState.periods[p]) return;
+                        grouped[`${p}:${mk}`] = grouped[`${p}:${mk}`] || [];
+                        grouped[`${p}:${mk}`].push({ id: String(r.kode_tp || r.id), title: String(r.deskripsi || '') });
+                    });
+                    Object.entries(grouped).forEach(([k, arr]) => {
+                        const [p, mk] = k.split(':');
+                        if (arr.length) appState.periods[p].tpsByMapel[mk] = arr;
+                    });
+                }
+
+                if (!nilaiRes.error && nilaiRes.data?.length) {
+                    nilaiRes.data.forEach((r) => {
+                        const p = String(r.periode || 'PTS').toUpperCase();
+                        const mk = mapelByDbId.get(String(r.mapel_id));
+                        if (!mk || !appState.periods[p]) return;
+                        ensureStudentRecords(String(r.siswa_id));
+                        const rec = appState.periods[p].records[String(r.siswa_id)];
+                        if (r.nilai_tp && typeof r.nilai_tp === 'object') {
+                            Object.entries(r.nilai_tp).forEach(([tpId, val]) => {
+                                const clean = toSanitizedScore(val);
+                                if (clean !== null) rec.tpScoresByMapel[mk][tpId] = clean;
+                            });
+                        }
+                        if (r.status) appState.periods[p].subjectStatus[mk] = r.status;
+                    });
+                }
+
+                if (!catatanRes.error && catatanRes.data?.length) {
+                    catatanRes.data.forEach((r) => {
+                        const p = String(r.periode || 'PTS').toUpperCase();
+                        if (!appState.periods[p]) return;
+                        ensureStudentRecords(String(r.siswa_id));
+                        const rec = appState.periods[p].records[String(r.siswa_id)];
+                        rec.att = { s: toNonNegInt(r.sakit, 0), i: toNonNegInt(r.izin, 0), a: toNonNegInt(r.alpa, 0) };
+                        if (typeof r.catatan === 'string') rec.note = r.catatan;
+                        if (r.status_kenaikan) rec.promotion = r.status_kenaikan;
+                    });
+                }
+
+                reconcileRoleDropdowns();
+                persistStateLocally();
+                updateSyncBadge('connected', 'Supabase Terhubung (6 Tabel)');
+                if (appState.loggedInRole === 'admin') renderAdminView();
+                if (appState.loggedInRole === 'guru') renderGuruView();
+                if (appState.loggedInRole === 'walas') renderWalasView();
+                if (showFeedback) showToast('6 tabel Supabase berhasil disinkronkan.', 'success');
+            } catch (err) {
+                updateSyncBadge('fallback', 'Mode Lokal (Fallback)');
+                if (showFeedback) showToast(`Sinkronisasi Supabase gagal: ${err.message}`, 'warning');
+            }
+        }
+
+        // ==================== NAVIGASI, LOGIN & RENDER ====================
+        function navigateSidebar(targetPanelId) {
+            const prefix = targetPanelId.split('-')[0];
+            const cls = prefix === 'admin' ? '.admin-panel' : (prefix === 'guru' ? '.guru-panel' : '.walas-panel');
+            document.querySelectorAll(cls).forEach((p) => p.classList.toggle('hidden', p.id !== targetPanelId));
+            document.querySelectorAll('.sidebar-nav-btn').forEach((btn) => {
+                const active = btn.getAttribute('data-nav-target') === targetPanelId;
+                btn.className = active
+                    ? 'sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left bg-indigo-600 text-white'
+                    : 'sidebar-nav-btn w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold text-left text-slate-700 hover:bg-slate-100';
+            });
+            const sb = document.getElementById('app-sidebar');
+            if (sb && sb.classList.contains('fixed')) toggleMobileSidebar();
+        }
+
+        function toggleMobileSidebar() {
+            const sb = document.getElementById('app-sidebar');
+            sb.classList.toggle('hidden');
+            sb.classList.toggle('fixed');
+            sb.classList.toggle('inset-y-0');
+            sb.classList.toggle('left-0');
+            sb.classList.toggle('z-50');
+            sb.classList.toggle('shadow-2xl');
+        }
+
+        function fillDemoAccount(role) {
+            const u = document.getElementById('login-username');
+            const p = document.getElementById('login-password');
+            if (role === 'admin') { u.value = appState.adminCredentials.username; p.value = appState.adminCredentials.password; }
+            else if (role === 'walas') { u.value = appState.walasCredentials.username; p.value = appState.walasCredentials.password; }
+            else { u.value = appState.teacherAccounts[0]?.username || 'guru.pjok'; p.value = appState.teacherAccounts[0]?.password || '123456'; }
+        }
+
+        function handleLoginSubmit(e) {
+            e.preventDefault();
+            const u = document.getElementById('login-username').value.trim();
+            const p = document.getElementById('login-password').value.trim();
+            if (u === appState.adminCredentials.username && p === appState.adminCredentials.password) { loginAs('admin', null); return; }
+            if (u === appState.walasCredentials.username && p === appState.walasCredentials.password) { loginAs('walas', null); return; }
+            const t = appState.teacherAccounts.find((x) => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
+            if (t) { loginAs('guru', t); return; }
+            showToast('Username atau kata sandi tidak cocok.', 'warning');
+        }
+
+        function loginAs(role, teacherObj) {
+            appState.loggedInRole = role;
+            appState.loggedInTeacher = teacherObj;
+            reconcileRoleDropdowns();
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            ['view-admin', 'view-guru', 'view-walas', 'sidebar-admin', 'sidebar-guru', 'sidebar-walas', 'period-nav-bar'].forEach((id) => {
+                document.getElementById(id).classList.add('hidden');
+            });
+
+            if (role === 'admin') {
+                document.getElementById('header-user-info').textContent = 'Admin / Operator';
+                document.getElementById('sidebar-admin').classList.remove('hidden');
+                document.getElementById('view-admin').classList.remove('hidden');
+                renderAdminView();
+                navigateSidebar('admin-sec-kelas');
+            } else if (role === 'guru') {
+                document.getElementById('header-user-info').textContent = `${teacherObj.name} · Guru`;
+                document.getElementById('sidebar-guru').classList.remove('hidden');
+                document.getElementById('period-nav-bar').classList.remove('hidden');
+                document.getElementById('view-guru').classList.remove('hidden');
+                switchPeriod(appState.activePeriod, true);
+                navigateSidebar('guru-sec-tp');
+            } else {
+                document.getElementById('header-user-info').textContent = `${appState.walasCredentials.name} · Walas`;
+                document.getElementById('sidebar-walas').classList.remove('hidden');
+                document.getElementById('period-nav-bar').classList.remove('hidden');
+                document.getElementById('view-walas').classList.remove('hidden');
+                switchPeriod(appState.activePeriod, true);
+                navigateSidebar('walas-sec-leger');
+            }
+            lucide.createIcons();
+        }
+
+        function logoutUser() {
+            appState.loggedInRole = null;
+            appState.loggedInTeacher = null;
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+        }
+
+        function switchPeriod(periodKey, silent = false) {
+            appState.activePeriod = periodKey;
+            ['PTS', 'PAS', 'PAT'].forEach((k) => {
+                const btn = document.getElementById(`tab-period-${k}`);
+                btn.className = k === periodKey
+                    ? 'px-3 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm'
+                    : 'px-3 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
+            });
+            document.getElementById('period-connection-hint').textContent = periodMeta[periodKey].hint;
+            document.querySelectorAll('.guru-period-label, .walas-period-label').forEach((el) => { el.textContent = periodKey; });
+            if (appState.loggedInRole === 'guru') renderGuruView();
+            if (appState.loggedInRole === 'walas') renderWalasView();
+            if (!silent) showToast(`Periode aktif: ${periodMeta[periodKey].fullName}.`, 'info');
+        }
+
+        // ==================== ADMIN CRUD ====================
+        function renderAdminView() {
+            reconcileRoleDropdowns();
+            const counts = new Map();
+            appState.studentsBase.forEach((s) => counts.set(s.className, (counts.get(s.className) || 0) + 1));
+
+            document.getElementById('admin-classes-list').innerHTML = appState.classesMaster.map((c) => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="text-sm font-bold text-slate-900">Kelas ${c.name}</p>
+                        <p class="text-xs text-slate-500">Walas: ${c.walas}</p>
+                    </div>
+                    <span class="font-mono text-xs font-semibold text-indigo-700">${counts.get(c.name) || 0} siswa</span>
+                </div>
+            `).join('');
+
+            const filterEl = document.getElementById('admin-filter-class');
+            const prevFilter = filterEl.value || 'ALL';
+            filterEl.innerHTML = '<option value="ALL">Semua Kelas</option>' + appState.classesMaster.map((c) => `<option value="${c.name}" ${prevFilter === c.name ? 'selected' : ''}>Kelas ${c.name}</option>`).join('');
+            document.getElementById('admin-new-student-class').innerHTML = appState.classesMaster.map((c) => `<option value="${c.name}">${c.name}</option>`).join('');
+
+            renderAdminStudentsTable();
+
+            document.getElementById('admin-subjects-list').innerHTML = appState.subjectsMaster.map((m) => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+                    <div class="flex justify-between text-xs"><span class="font-mono font-bold text-indigo-700">${m.shortName}</span><span class="tabular-nums text-slate-500">KKM ${m.kkm}</span></div>
+                    <p class="text-sm font-bold text-slate-900">${m.name}</p>
+                    <p class="text-xs text-slate-500">Pengampu: ${m.teacher}</p>
+                </div>
+            `).join('');
+
+            document.getElementById('new-teacher-mapel-checks').innerHTML = appState.subjectsMaster.map((m) => `<label class="inline-flex items-center gap-1 text-xs bg-slate-50 px-2 py-1 rounded border border-slate-200"><input type="checkbox" name="newTeacherMapel" value="${m.key}" class="accent-indigo-600"><span>${m.shortName}</span></label>`).join('');
+            document.getElementById('new-teacher-kelas-checks').innerHTML = appState.classesMaster.map((c) => `<label class="inline-flex items-center gap-1 text-xs bg-slate-50 px-2 py-1 rounded border border-slate-200"><input type="checkbox" name="newTeacherKelas" value="${c.name}" class="accent-indigo-600"><span>${c.name}</span></label>`).join('');
+
+            document.getElementById('admin-teachers-list').innerHTML = appState.teacherAccounts.map((t) => `
+                <div class="p-4 rounded-xl border border-slate-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-bold text-slate-900">${t.name}</p>
+                        <button type="button" onclick="saveTeacherAccountChanges('${t.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600">Simpan Akun</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input id="tch-user-${t.id}" type="text" value="${t.username}" class="px-3 py-1.5 text-xs font-mono border border-slate-200 rounded-lg">
+                        <input id="tch-pass-${t.id}" type="text" value="${t.password}" class="px-3 py-1.5 text-xs font-mono border border-slate-200 rounded-lg">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div class="flex flex-wrap gap-1.5">${appState.subjectsMaster.map((m) => `<label class="inline-flex items-center gap-1 px-2 py-1 bg-slate-50 rounded border"><input type="checkbox" class="tch-mapel-${t.id}" value="${m.key}" ${(t.allowedMapels || []).includes(m.key) ? 'checked' : ''}><span>${m.shortName}</span></label>`).join('')}</div>
+                        <div class="flex flex-wrap gap-1.5">${appState.classesMaster.map((c) => `<label class="inline-flex items-center gap-1 px-2 py-1 bg-slate-50 rounded border"><input type="checkbox" class="tch-kelas-${t.id}" value="${c.name}" ${(t.allowedClasses || []).includes(c.name) ? 'checked' : ''}><span>${c.name}</span></label>`).join('')}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderAdminStudentsTable() {
+            const filterClass = document.getElementById('admin-filter-class')?.value || 'ALL';
+            const q = (document.getElementById('admin-student-search')?.value || '').trim().toLowerCase();
+            const filtered = appState.studentsBase.filter((s) => (filterClass === 'ALL' || s.className === filterClass) && (!q || s.name.toLowerCase().includes(q) || s.nisn.toLowerCase().includes(q)));
+            const totalPages = Math.max(1, Math.ceil(filtered.length / adminStudentPageSize));
+            adminStudentPage = Math.min(adminStudentPage, totalPages);
+            const slice = filtered.slice((adminStudentPage - 1) * adminStudentPageSize, adminStudentPage * adminStudentPageSize);
+            document.getElementById('admin-student-count-info').textContent = `Hal ${adminStudentPage}/${totalPages} (${filtered.length} siswa)`;
+            document.getElementById('admin-students-tbody').innerHTML = slice.map((s, i) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-4 text-center text-slate-400 font-mono text-xs">${(adminStudentPage - 1) * adminStudentPageSize + i + 1}</td>
+                    <td class="py-2.5 px-4 font-mono text-xs">${s.nisn}</td>
+                    <td class="py-2.5 px-4 font-semibold">${s.name}</td>
+                    <td class="py-2.5 px-4 text-center text-xs font-semibold">${s.className}</td>
+                    <td class="py-2.5 px-4 text-center"><button type="button" onclick="adminDeleteStudent('${s.id}')" class="text-rose-600 text-xs font-semibold hover:underline">Hapus</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function changeAdminStudentPage(delta) { adminStudentPage = Math.max(1, adminStudentPage + delta); renderAdminStudentsTable(); }
+
+        async function adminAddClass(e) {
+            e.preventDefault();
+            const name = document.getElementById('admin-new-class-name').value.trim();
+            const walas = document.getElementById('admin-new-class-walas').value.trim();
+            if (!name || !walas) return;
+            if (appState.classesMaster.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+                showToast(`Kelas ${name} sudah ada.`, 'warning');
+                return;
+            }
+            const cls = { id: 'CLS-' + Date.now(), name, walas };
+            appState.classesMaster.push(cls);
+            const res = await upsertKelasSupabase(name, walas);
+            if (res.ok) { cls.id = res.id; showToast(`Kelas ${name} tersimpan ke Supabase.`, 'success'); }
+            else { showToast(`Kelas ${name} disimpan lokal (Supabase: ${res.error}).`, 'warning'); }
+            persistStateLocally();
+            document.getElementById('admin-new-class-name').value = '';
+            document.getElementById('admin-new-class-walas').value = '';
+            renderAdminView();
+        }
+
+        async function adminAddStudent(e) {
+            e.preventDefault();
+            const nisn = document.getElementById('admin-new-nisn').value.trim();
+            const name = document.getElementById('admin-new-name').value.trim();
+            const className = document.getElementById('admin-new-student-class').value || appState.classesMaster[0]?.name || 'X-1';
+            if (!nisn || !name) return;
+            if (nisn !== '-' && appState.studentsBase.some((s) => s.nisn === nisn)) {
+                showToast(`NISN ${nisn} sudah terdaftar.`, 'warning');
+                return;
+            }
+            const st = { id: 'S_' + Date.now(), nisn, name, className };
+            appState.studentsBase.push(st);
+            ensureStudentRecords(st.id);
+            const res = await upsertSiswaSupabase(st);
+            if (res.ok && res.id) {
+                const oldId = st.id;
+                st.id = res.id;
+                ['PTS', 'PAS', 'PAT'].forEach((pk) => {
+                    appState.periods[pk].records[st.id] = appState.periods[pk].records[oldId];
+                    delete appState.periods[pk].records[oldId];
+                });
+                showToast(`Siswa ${name} tersimpan ke Supabase.`, 'success');
+            } else {
+                showToast(`Siswa ${name} disimpan lokal (Supabase: ${res.error}).`, 'warning');
+            }
+            persistStateLocally();
+            document.getElementById('admin-new-nisn').value = '';
+            document.getElementById('admin-new-name').value = '';
+            renderAdminView();
+        }
+
+        async function adminDeleteStudent(studentId) {
+            appState.studentsBase = appState.studentsBase.filter((s) => s.id !== studentId);
+            ['PTS', 'PAS', 'PAT'].forEach((pk) => { delete appState.periods[pk].records[studentId]; });
+            persistStateLocally();
+            if (supabaseClient && isUUID(studentId)) {
+                const { error } = await supabaseClient.from('siswa').delete().eq('id', studentId);
+                if (error) showToast(`Gagal hapus di Supabase: ${error.message}`, 'warning');
+                else showToast('Siswa dihapus dari Supabase.', 'success');
+            }
+            renderAdminView();
+        }
+
+        async function adminAddSubject(e) {
+            e.preventDefault();
+            const name = document.getElementById('admin-new-subj-name').value.trim();
+            const teacher = document.getElementById('admin-new-subj-teacher').value.trim();
+            const kkm = toSanitizedScore(document.getElementById('admin-new-subj-kkm').value) ?? 75;
+            if (!name || !teacher) return;
+            if (appState.subjectsMaster.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
+                showToast(`Mapel ${name} sudah ada.`, 'warning');
+                return;
+            }
+            const key = 'subj_' + Date.now();
+            const subj = { key, dbId: '', shortName: name.length > 10 ? name.slice(0, 9) + '.' : name, name, teacher, kkm };
+            appState.subjectsMaster.push(subj);
+            ['PTS', 'PAS', 'PAT'].forEach((pk) => {
+                appState.periods[pk].subjectStatus[key] = 'empty';
+                appState.studentsBase.forEach((s) => ensureStudentRecords(s.id));
+            });
+            const res = await upsertMapelSupabase(subj);
+            if (res.ok && res.id) { subj.dbId = res.id; showToast(`Mapel ${name} tersimpan ke Supabase.`, 'success'); }
+            else { showToast(`Mapel ${name} disimpan lokal (Supabase: ${res.error}).`, 'warning'); }
+            persistStateLocally();
+            document.getElementById('admin-new-subj-name').value = '';
+            document.getElementById('admin-new-subj-teacher').value = '';
+            renderAdminView();
+        }
+
+        function adminAddTeacherAccount(e) {
+            e.preventDefault();
+            const name = document.getElementById('new-teacher-name').value.trim();
+            const username = document.getElementById('new-teacher-user').value.trim();
+            const password = document.getElementById('new-teacher-pass').value.trim();
+            if (appState.teacherAccounts.some((t) => t.username.toLowerCase() === username.toLowerCase())) {
+                showToast('Username sudah dipakai.', 'warning'); return;
+            }
+            const allowedMapels = Array.from(document.querySelectorAll('input[name="newTeacherMapel"]:checked')).map((x) => x.value);
+            const allowedClasses = Array.from(document.querySelectorAll('input[name="newTeacherKelas"]:checked')).map((x) => x.value);
+            appState.teacherAccounts.push({
+                id: 'TCH-' + Date.now(), name, username, password,
+                allowedMapels: allowedMapels.length ? allowedMapels : [appState.subjectsMaster[0]?.key || 'pjok'],
+                allowedClasses: allowedClasses.length ? allowedClasses : [appState.classesMaster[0]?.name || 'X-1']
+            });
+            persistStateLocally();
+            renderAdminView();
+            showToast(`Akun guru ${name} ditambahkan.`, 'success');
+        }
+
+        function saveTeacherAccountChanges(id) {
+            const acc = appState.teacherAccounts.find((t) => t.id === id);
+            if (!acc) return;
+            acc.username = document.getElementById(`tch-user-${id}`).value.trim();
+            acc.password = document.getElementById(`tch-pass-${id}`).value.trim();
+            acc.allowedMapels = Array.from(document.querySelectorAll(`.tch-mapel-${id}:checked`)).map((x) => x.value);
+            acc.allowedClasses = Array.from(document.querySelectorAll(`.tch-kelas-${id}:checked`)).map((x) => x.value);
+            persistStateLocally();
+            showToast(`Hak akses ${acc.name} disimpan.`, 'success');
+        }
+
+        function downloadStudentExcelTemplate() {
+            const ws = XLSX.utils.json_to_sheet([{ NISN: '0084129021', Nama_Lengkap: 'Ahmad Fauzan', Kelas: appState.classesMaster[0]?.name || 'X-1' }]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Data_Siswa');
+            XLSX.writeFile(wb, 'Template_Import_Siswa.xlsx');
+        }
+
+        function handleStudentExcelUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                let count = 0;
+                for (const row of rows) {
+                    const nisn = String(row.NISN || row.nisn || '').trim() || '-';
+                    const name = String(row.Nama_Lengkap || row['Nama Lengkap'] || row.Nama || '').trim();
+                    const rawClass = String(row.Kelas || row.kelas || '').trim() || (appState.classesMaster[0]?.name || 'X-1');
+                    if (!name) continue;
+                    if (!appState.classesMaster.some((c) => c.name.toLowerCase() === rawClass.toLowerCase())) {
+                        const clsRes = await upsertKelasSupabase(rawClass, `Wali Kelas ${rawClass}`);
+                        appState.classesMaster.push({ id: clsRes.id || ('CLS-' + Date.now() + count), name: rawClass, walas: `Wali Kelas ${rawClass}` });
+                    }
+                    let st = nisn !== '-' ? appState.studentsBase.find((s) => s.nisn === nisn) : null;
+                    if (st) { st.name = name; st.className = rawClass; }
+                    else {
+                        st = { id: 'S_XLS_' + Date.now() + '_' + count, nisn, name, className: rawClass };
+                        appState.studentsBase.push(st);
+                        ensureStudentRecords(st.id);
+                    }
+                    const stRes = await upsertSiswaSupabase(st);
+                    if (stRes.ok && stRes.id) st.id = stRes.id;
+                    count++;
+                }
+                persistStateLocally();
+                renderAdminView();
+                showToast(`Berhasil mengimpor ${count} siswa tanpa duplikasi.`, 'success');
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // ==================== PERHITUNGAN & GURU MAPEL ====================
+        function getPredicateInfo(score, kkm) {
+            if (score === null || score === undefined || Number.isNaN(score)) return { letter: '-', badgeClass: 'bg-slate-100 text-slate-600 border-slate-200' };
+            const s = Number(score), k = Number(kkm);
+            if (s < k) return { letter: 'D', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' };
+            if (s === k) return { letter: 'C', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' };
+            const step = (100 - k) / 3;
+            if (s >= k + 2 * step) return { letter: 'A', badgeClass: 'bg-emerald-600 text-white border-emerald-700' };
+            if (s >= k + step) return { letter: 'B', badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200' };
+            return { letter: 'C', badgeClass: 'bg-slate-100 text-slate-800 border-slate-200' };
+        }
+
+        function calculateSubjectForPeriod(studentId, subjKey, periodKey) {
+            ensureStudentRecords(studentId);
+            const tps = getMapelTPs(periodKey, subjKey);
+            const rec = appState.periods[periodKey].records[studentId];
+            const scores = tps.map((tp) => ({
+                score: toSanitizedScore(rec.tpScoresByMapel[subjKey][tp.id]),
+                title: tp.title
+            })).filter((x) => x.score !== null);
+
+            if (scores.length === 0) return { finalScore: null, description: 'Belum ada nilai.' };
+            const rawAvg = Math.round(scores.reduce((a, b) => a + b.score, 0) / scores.length);
+            const sorted = [...scores].sort((a, b) => b.score - a.score);
+            const desc = `Sangat baik dalam ${sorted[0].title}; perlu penguatan pada ${sorted[sorted.length - 1].title}.`;
+
+            if (periodKey === 'PTS') return { finalScore: rawAvg, description: desc };
+            const ptsVal = calculateSubjectForPeriod(studentId, subjKey, 'PTS').finalScore ?? rawAvg;
+            if (periodKey === 'PAS') return { finalScore: Math.round(0.3 * ptsVal + 0.7 * rawAvg), description: desc };
+            const pasVal = calculateSubjectForPeriod(studentId, subjKey, 'PAS').finalScore ?? rawAvg;
+            return { finalScore: Math.round(0.2 * ptsVal + 0.3 * pasVal + 0.5 * rawAvg), description: desc };
+        }
+
+        function getSelectedGuruSubject() {
+            return appState.subjectsMaster.find((s) => s.key === appState.selectedGuruMapelKey) || appState.subjectsMaster[0];
+        }
+
+        function handleGuruMapelChange(k) { appState.selectedGuruMapelKey = k; renderGuruView(); }
+        function handleGuruClassChange(c) { appState.selectedGuruClass = c; renderGuruView(); }
+
+        async function updateMapelKKM(rawVal) {
+            const subj = getSelectedGuruSubject();
+            subj.kkm = toSanitizedScore(rawVal) ?? 75;
+            persistStateLocally();
+            renderGuruView();
+            const res = await upsertMapelSupabase(subj);
+            if (res.ok) showToast(`KKM ${subj.shortName} (${subj.kkm}) tersimpan ke Supabase.`, 'success');
+            else showToast(`KKM ${subj.shortName} diubah lokal (Supabase: ${res.error}).`, 'warning');
+        }
+
+        function renderGuruView() {
+            reconcileRoleDropdowns();
+            const pKey = appState.activePeriod;
+            const t = appState.loggedInTeacher;
+            const allowedSubjects = t?.allowedMapels?.length ? appState.subjectsMaster.filter((m) => t.allowedMapels.includes(m.key)) : appState.subjectsMaster;
+            const allowedClasses = t?.allowedClasses?.length ? appState.classesMaster.filter((c) => t.allowedClasses.includes(c.name)) : appState.classesMaster;
+
+            const subj = getSelectedGuruSubject();
+            const tps = getMapelTPs(pKey, subj.key);
+
+            document.getElementById('select-mapel-guru').innerHTML = allowedSubjects.map((m) => `<option value="${m.key}" ${m.key === subj.key ? 'selected' : ''}>${m.name} (${m.shortName})</option>`).join('');
+            document.getElementById('select-kelas-guru').innerHTML = allowedClasses.map((c) => `<option value="${c.name}" ${c.name === appState.selectedGuruClass ? 'selected' : ''}>Kelas ${c.name}</option>`).join('');
+            document.getElementById('input-kkm-guru').value = subj.kkm;
+            document.getElementById('guru-banner-title').textContent = `Input Nilai ${pKey} · ${subj.shortName} (${appState.selectedGuruClass})`;
+            document.getElementById('guru-formula-caption').textContent = periodMeta[pKey].formulaText;
+            document.getElementById('badge-kelas-aktif').textContent = `Kelas ${appState.selectedGuruClass}`;
+            document.getElementById('tp-count-badge').textContent = `${tps.length} TP`;
+
+            document.getElementById('tp-list-container').innerHTML = tps.map((tp, idx) => `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-mono text-xs font-bold text-indigo-700">TP ${idx + 1}</span>
+                        ${tps.length > 1 ? `<button type="button" onclick="removeTP('${tp.id}')" class="text-rose-600 text-xs">Hapus</button>` : ''}
+                    </div>
+                    <textarea rows="2" onchange="updateTPText('${tp.id}', this.value)" class="w-full bg-white text-xs border border-slate-200 rounded-lg p-2 resize-none">${tp.title}</textarea>
+                </div>
+            `).join('');
+
+            document.getElementById('guru-students-thead').innerHTML = `
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                    <th class="py-3 px-3 w-10 text-center">No</th>
+                    <th class="py-3 px-4 min-w-[165px]">Nama Siswa &amp; NISN</th>
+                    ${tps.map((_, i) => `<th class="py-3 px-2 text-center w-20 font-mono text-indigo-700">TP ${i + 1}</th>`).join('')}
+                    <th class="py-3 px-3 text-center w-24">Nilai Akhir</th>
+                    <th class="py-3 px-3 text-center w-20">Predikat</th>
+                    <th class="py-3 px-4 min-w-[210px]">Capaian Kompetensi</th>
+                </tr>
+            `;
+
+            const classStudents = appState.studentsBase.filter((s) => s.className === appState.selectedGuruClass);
+            document.getElementById('guru-students-tbody').innerHTML = classStudents.map((s, idx) => {
+                ensureStudentRecords(s.id);
+                const rec = appState.periods[pKey].records[s.id];
+                const calc = calculateSubjectForPeriod(s.id, subj.key, pKey);
+                const pred = getPredicateInfo(calc.finalScore, subj.kkm);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 text-center font-mono text-xs text-slate-400">${idx + 1}</td>
+                        <td class="py-2.5 px-4"><p class="font-semibold text-slate-900">${s.name}</p><p class="text-[11px] font-mono text-slate-400">${s.nisn}</p></td>
+                        ${tps.map((tp) => `
+                            <td class="py-2.5 px-2 text-center">
+                                <input type="number" min="0" max="100" value="${rec.tpScoresByMapel[subj.key][tp.id] ?? ''}"
+                                    onchange="updateStudentTPScore('${s.id}', '${tp.id}', this.value)"
+                                    class="w-14 text-center font-mono font-bold text-xs bg-slate-50 border border-slate-200 rounded-lg py-1.5">
+                            </td>
+                        `).join('')}
+                        <td class="py-2.5 px-3 text-center"><span class="px-2.5 py-1 rounded-lg border font-mono text-xs font-bold ${pred.badgeClass}">${calc.finalScore ?? '-'}</span></td>
+                        <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded border text-xs font-bold ${pred.badgeClass}">${pred.letter}</span></td>
+                        <td class="py-2.5 px-4 text-xs text-slate-600">${calc.description}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function addNewTP() {
+            const pKey = appState.activePeriod;
+            const subj = getSelectedGuruSubject();
+            const tps = getMapelTPs(pKey, subj.key);
+            const newId = 'tp_' + Date.now();
+            tps.push({ id: newId, title: `menerapkan kompetensi lanjutan indikator ke-${tps.length + 1}` });
+            appState.studentsBase.forEach((s) => {
+                ensureStudentRecords(s.id);
+                appState.periods[pKey].records[s.id].tpScoresByMapel[subj.key][newId] = 85;
+            });
+            persistStateLocally();
+            renderGuruView();
+        }
+
+        function removeTP(tpId) {
+            const pKey = appState.activePeriod;
+            const subj = getSelectedGuruSubject();
+            const tps = getMapelTPs(pKey, subj.key);
+            if (tps.length <= 1) return;
+            appState.periods[pKey].tpsByMapel[subj.key] = tps.filter((t) => t.id !== tpId);
+            persistStateLocally();
+            renderGuruView();
+        }
+
+        function updateTPText(tpId, val) {
+            const tp = getMapelTPs(appState.activePeriod, getSelectedGuruSubject().key).find((t) => t.id === tpId);
+            if (tp) { tp.title = val; persistStateLocally(); }
+        }
+
+        function resetDefaultTP() {
+            appState.periods[appState.activePeriod].tpsByMapel[getSelectedGuruSubject().key] = createDefaultTPs();
+            persistStateLocally();
+            renderGuruView();
+        }
+
+        function updateStudentTPScore(studentId, tpId, rawVal) {
+            ensureStudentRecords(studentId);
+            const subj = getSelectedGuruSubject();
+            appState.periods[appState.activePeriod].records[studentId].tpScoresByMapel[subj.key][tpId] = toSanitizedScore(rawVal);
+            persistStateLocally();
+            renderGuruView();
+        }
+
+        // ==================== WALI KELAS & RAPOR ====================
+        function handleWalasClassChange(c) { appState.selectedWalasClass = c; renderWalasView(); }
+
+        function renderWalasView() {
+            reconcileRoleDropdowns();
+            const pKey = appState.activePeriod;
+            const pData = appState.periods[pKey];
+            const subjects = appState.subjectsMaster;
+            const isPAT = pKey === 'PAT';
+
+            document.getElementById('select-kelas-walas').innerHTML = appState.classesMaster.map((c) => `<option value="${c.name}" ${c.name === appState.selectedWalasClass ? 'selected' : ''}>Kelas ${c.name}</option>`).join('');
+            document.getElementById('walas-active-class-label').textContent = `Kelas ${appState.selectedWalasClass}`;
+
+            const finalCount = subjects.filter((m) => pData.subjectStatus[m.key] === 'final').length;
+            document.getElementById('walas-status-summary').textContent = `${finalCount} dari ${subjects.length} Mapel Final`;
+            document.getElementById('subject-status-bar').innerHTML = subjects.map((m) => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between">
+                    <div><p class="text-xs font-bold">${m.name}</p><p class="text-[11px] text-slate-500">KKM ${m.kkm}</p></div>
+                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase bg-white border border-slate-200">${pData.subjectStatus[m.key] || 'empty'}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('walas-leger-thead').innerHTML = `
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                    <th class="py-3 px-3 w-10 text-center">No</th>
+                    <th class="py-3 px-4 min-w-[165px]">Nama Siswa</th>
+                    ${subjects.map((m) => `<th class="py-3 px-2.5 text-center border-l border-slate-200">${m.shortName}</th>`).join('')}
+                    <th class="py-3 px-3 text-center">Rata²</th>
+                    <th class="py-3 px-3 text-center min-w-[125px]">S / I / A</th>
+                    <th class="py-3 px-3 min-w-[180px]">Catatan Walas</th>
+                    ${isPAT ? '<th class="py-3 px-3 text-center min-w-[150px]">Kenaikan</th>' : ''}
+                    <th class="py-3 px-4 text-center w-28">Rapor</th>
+                </tr>
+            `;
+
+            const classStudents = appState.studentsBase.filter((s) => s.className === appState.selectedWalasClass);
+            document.getElementById('walas-leger-tbody').innerHTML = classStudents.map((s, idx) => {
+                ensureStudentRecords(s.id);
+                const rec = pData.records[s.id];
+                const nums = [];
+                const cells = subjects.map((m) => {
+                    const val = calculateSubjectForPeriod(s.id, m.key, pKey).finalScore;
+                    if (val === null) return '<td class="py-2.5 px-2 text-center border-l border-slate-100 text-xs text-slate-400">-</td>';
+                    nums.push(val);
+                    const pred = getPredicateInfo(val, m.kkm);
+                    return `<td class="py-2.5 px-2 text-center border-l border-slate-100"><span class="px-2 py-0.5 rounded border font-mono text-xs font-bold ${pred.badgeClass}">${val} (${pred.letter})</span></td>`;
+                }).join('');
+                const avg = nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1) : '-';
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 text-center font-mono text-xs text-slate-400">${idx + 1}</td>
+                        <td class="py-2.5 px-4"><p class="font-semibold">${s.name}</p><p class="text-[11px] font-mono text-slate-400">${s.nisn}</p></td>
+                        ${cells}
+                        <td class="py-2.5 px-3 text-center font-mono font-bold text-xs">${avg}</td>
+                        <td class="py-2.5 px-3">
+                            <div class="flex items-center justify-center gap-1">
+                                <input type="number" min="0" value="${rec.att.s}" onchange="updateAttendance('${s.id}','s',this.value)" class="w-9 text-center font-mono text-xs border border-slate-200 rounded py-1">
+                                <input type="number" min="0" value="${rec.att.i}" onchange="updateAttendance('${s.id}','i',this.value)" class="w-9 text-center font-mono text-xs border border-slate-200 rounded py-1">
+                                <input type="number" min="0" value="${rec.att.a}" onchange="updateAttendance('${s.id}','a',this.value)" class="w-9 text-center font-mono text-xs border border-slate-200 rounded py-1">
+                            </div>
+                        </td>
+                        <td class="py-2.5 px-3"><input type="text" value="${rec.note}" onchange="updateWalasNote('${s.id}',this.value)" class="w-full text-xs border border-slate-200 rounded-lg px-2 py-1.5"></td>
+                        ${isPAT ? `<td class="py-2.5 px-3"><select onchange="updatePromotionStatus('${s.id}',this.value)" class="w-full text-xs font-semibold border border-slate-200 rounded-lg px-2 py-1.5">${['Naik ke Kelas XI', 'Naik ke Kelas XII', 'Tinggal di Kelas', 'Lulus'].map((o) => `<option value="${o}" ${rec.promotion === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>` : ''}
+                        <td class="py-2.5 px-4 text-center"><button type="button" onclick="openRaporModal('${s.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600">Cetak</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateAttendance(sid, type, val) {
+            ensureStudentRecords(sid);
+            appState.periods[appState.activePeriod].records[sid].att[type] = toNonNegInt(val, 0);
+            persistStateLocally();
+        }
+        function updateWalasNote(sid, text) {
+            ensureStudentRecords(sid);
+            appState.periods[appState.activePeriod].records[sid].note = text;
+            persistStateLocally();
+        }
+        function updatePromotionStatus(sid, val) {
+            ensureStudentRecords(sid);
+            appState.periods[appState.activePeriod].records[sid].promotion = val;
+            persistStateLocally();
+        }
+
+        function openRaporModal(studentId) {
+            const s = appState.studentsBase.find((x) => x.id === studentId);
+            if (!s) return;
+            ensureStudentRecords(studentId);
+            const pKey = appState.activePeriod;
+            const meta = periodMeta[pKey];
+            const rec = appState.periods[pKey].records[studentId];
+            const cls = appState.classesMaster.find((c) => c.name === s.className) || { walas: appState.walasCredentials.name };
+
+            document.getElementById('rapor-doc-badge').textContent = `RAPOR ${pKey}`;
+            document.getElementById('rapor-doc-title').textContent = meta.reportTitle;
+            document.getElementById('rapor-sign-date').textContent = meta.signDate;
+            document.getElementById('rapor-walas-name').textContent = cls.walas;
+            document.getElementById('rapor-principal-name').textContent = appState.schoolSettings.principalName;
+            document.getElementById('rapor-student-identity').innerHTML = `
+                <div><div>Nama: <strong>${s.name}</strong></div><div>NISN: <span class="font-mono">${s.nisn}</span></div></div>
+                <div><div>Kelas: <strong>${s.className}</strong></div><div>Periode: ${meta.semesterText}</div></div>
+            `;
+            document.getElementById('rapor-grades-thead').innerHTML = '<tr class="bg-slate-100 border-b border-slate-300 font-bold"><th class="py-2 px-2.5 border-r border-slate-300 w-10 text-center">No</th><th class="py-2 px-3 border-r border-slate-300 w-44">Mata Pelajaran</th><th class="py-2 px-2 border-r border-slate-300 w-14 text-center">KKM</th><th class="py-2 px-2 border-r border-slate-300 w-16 text-center">Nilai</th><th class="py-2 px-2 border-r border-slate-300 w-16 text-center">Predikat</th><th class="py-2 px-3">Capaian Kompetensi</th></tr>';
+            document.getElementById('rapor-grades-tbody').innerHTML = appState.subjectsMaster.map((m, idx) => {
+                const calc = calculateSubjectForPeriod(studentId, m.key, pKey);
+                const pred = getPredicateInfo(calc.finalScore, m.kkm);
+                return `<tr><td class="py-2 px-2.5 border-r border-slate-300 text-center">${idx + 1}</td><td class="py-2 px-3 border-r border-slate-300 font-semibold">${m.name}</td><td class="py-2 px-2 border-r border-slate-300 text-center">${m.kkm}</td><td class="py-2 px-2 border-r border-slate-300 text-center font-bold">${calc.finalScore ?? '-'}</td><td class="py-2 px-2 border-r border-slate-300 text-center font-bold">${pred.letter}</td><td class="py-2 px-3">${calc.description}</td></tr>`;
+            }).join('');
+            document.getElementById('rapor-attendance-tbody').innerHTML = `<tr><td class="py-1.5 px-3 border-r border-slate-300">Sakit</td><td class="py-1.5 px-3 text-right">${rec.att.s} hari</td></tr><tr><td class="py-1.5 px-3 border-r border-slate-300">Izin</td><td class="py-1.5 px-3 text-right">${rec.att.i} hari</td></tr><tr><td class="py-1.5 px-3 border-r border-slate-300">Alpa</td><td class="py-1.5 px-3 text-right">${rec.att.a} hari</td></tr>`;
+            document.getElementById('rapor-walas-note').textContent = `"${rec.note}"`;
+            const promo = document.getElementById('rapor-promotion-box');
+            if (pKey === 'PAT') {
+                promo.classList.remove('hidden');
+                document.getElementById('rapor-promotion-text').textContent = `Ditetapkan: ${(rec.promotion || 'Naik ke Kelas XI').toUpperCase()}.`;
+            } else { promo.classList.add('hidden'); }
+            document.getElementById('rapor-modal').classList.remove('hidden');
+        }
+        function closeRaporModal() { document.getElementById('rapor-modal').classList.add('hidden'); }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            restoreLocalState();
+            appState.studentsBase.forEach((s) => ensureStudentRecords(s.id));
+            lucide.createIcons();
+            await syncFromSupabase(false);
+        });
+    </script>
+</body>
+</html>
